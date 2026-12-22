@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Lacak Fasum</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand-lockup">
+          <div class="brand-badge">LF</div>
+          <div>
+            <div class="brand-title">Lacak Fasum</div>
+            <div class="brand-sub">Kelompok Rahul</div>
+          </div>
+        </div>
+
+        <nav class="nav-menu">
+          <button class="nav-item active" data-view="dashboardView">Dashboard</button>
+          <button class="nav-item" data-view="createView">Buat Laporan</button>
+          <button class="nav-item" data-view="reportsView">Laporan Saya</button>
+        </nav>
+      </div>
+
+      <button id="logoutBtn" class="nav-item">Keluar</button>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="search-bar">
+          <span>🔍</span>
+          <input type="text" id="searchInput" placeholder="Cari judul, lokasi, atau kategori..." />
+        </div>
+        <div class="user-chip">
+          <div style="text-align:right">
+            <div id="userName" style="font-size:14px;font-weight:600">Memuat...</div>
+            <div id="userRole" style="font-size:11px;color:#64748B"></div>
+          </div>
+          <div id="userAvatar" class="avatar">U</div>
+        </div>
+      </header>
+
+      <main class="content">
+        <div id="globalAlert" class="alert"></div>
+
+        <!-- Dashboard Section -->
+        <section id="dashboardView" class="view-section active">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <h2>Dashboard</h2>
+              <p style="font-size:13px;color:#64748B">Pantau ringkasan laporan kerusakan fasilitas umum secara real-time.</p>
+            </div>
+            <button class="btn btn-primary" onclick="switchView('createView')">+ Buat Laporan</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card"><div class="stat-label">Total Laporan</div><div class="stat-value" id="statTotal">0</div></div>
+            <div class="stat-card"><div class="stat-label">Menunggu</div><div class="stat-value" style="color:#B45309" id="statWait">0</div></div>
+            <div class="stat-card"><div class="stat-label">Diproses</div><div class="stat-value" style="color:#1D4ED8" id="statProc">0</div></div>
+            <div class="stat-card"><div class="stat-label">Selesai</div><div class="stat-value" style="color:#15803D" id="statDone">0</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Laporan Terbaru</h3>
+              <button class="btn btn-outline btn-sm" onclick="switchView('reportsView')">Lihat Semua</button>
+            </div>
+            <div id="recentList" class="report-list"></div>
+          </div>
+        </section>
+
+        <!-- Create Report Section -->
+        <section id="createView" class="view-section">
+          <div class="card" style="max-width:680px">
+            <div class="card-header"><h3>Buat Laporan Kerusakan</h3></div>
+            <form id="createReportForm">
+              <div class="form-group">
+                <label for="catSelect">Kategori Kerusakan</label>
+                <select class="select-control" id="catSelect" required></select>
+              </div>
+              <div class="form-group">
+                <label for="judul">Judul Laporan</label>
+                <input class="input-control" type="text" id="judul" placeholder="Contoh: Jalan berlubang di depan sekolah" required />
+              </div>
+              <div class="form-group">
+                <label for="lokasi">Lokasi Kejadian</label>
+                <input class="input-control" type="text" id="lokasi" placeholder="Contoh: Jl. Merdeka No. 14, Purwokerto" required />
+              </div>
+              <div class="form-group">
+                <label for="deskripsi">Deskripsi Kerusakan</label>
+                <textarea class="textarea-control" id="deskripsi" rows="4" placeholder="Jelaskan kondisi kerusakan secara rinci..." required></textarea>
+              </div>
+              <div style="display:flex;gap:10px">
+                <button type="submit" class="btn btn-primary">Kirim Laporan</button>
+                <button type="button" class="btn btn-outline" onclick="switchView('dashboardView')">Batal</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- All Reports Section -->
+        <section id="reportsView" class="view-section">
+          <div class="card">
+            <div class="card-header">
+              <h3>Daftar Laporan</h3>
+              <select id="statusFilter" class="select-control" style="width:180px">
+                <option value="">Semua Status</option>
+                <option value="Menunggu">Menunggu</option>
+                <option value="Diproses">Diproses</option>
+                <option value="Selesai">Selesai</option>
+              </select>
+            </div>
+            <div id="allReportsList" class="report-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    let currentUser = null;
+
+    function showAlert(msg, type = "success") {
+      const box = document.getElementById("globalAlert");
+      box.textContent = msg;
+      box.className = `alert ${type}`;
+      setTimeout(() => (box.className = "alert"), 3500);
+    }
+
+    function switchView(viewId) {
+      document.querySelectorAll(".view-section").forEach((s) => s.classList.remove("active"));
+      document.querySelectorAll(".nav-item[data-view]").forEach((b) => b.classList.remove("active"));
+      document.getElementById(viewId).classList.add("active");
+      const activeBtn = document.querySelector(`.nav-item[data-view="${viewId}"]`);
+      if (activeBtn) activeBtn.classList.add("active");
+      if (viewId === "reportsView") loadAllReports();
+      if (viewId === "dashboardView") loadDashboard();
+    }
+
+    function renderReportCard(r) {
+      const isAdmin = currentUser && currentUser.role === "administrator";
+      const adminActions = isAdmin
+        ? `<select class="select-control" style="width:130px;padding:6px" onchange="changeStatus(${r.id}, this.value)">
+             <option value="Menunggu" ${r.status === "Menunggu" ? "selected" : ""}>Menunggu</option>
+             <option value="Diproses" ${r.status === "Diproses" ? "selected" : ""}>Diproses</option>
+             <option value="Selesai" ${r.status === "Selesai" ? "selected" : ""}>Selesai</option>
+           </select>`
+        : (r.status === "Menunggu"
+            ? `<button class="btn btn-danger btn-sm" onclick="deleteReport(${r.id})">Hapus</button>`
+            : "");
+
+      return `
+        <div class="report-item">
+          <div>
+            <strong>${r.judul}</strong>
+            <div class="report-meta">${r.kategori_nama} • ${r.lokasi} • ${r.created_at}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span class="badge badge-${r.status}">${r.status}</span>
+            ${adminActions}
+          </div>
+        </div>`;
+    }
+
+    async function loadDashboard() {
+      const data = await apiRequest("/dashboard");
+      document.getElementById("statTotal").textContent = data.summary.total;
+      document.getElementById("statWait").textContent = data.summary.menunggu;
+      document.getElementById("statProc").textContent = data.summary.diproses;
+      document.getElementById("statDone").textContent = data.summary.selesai;
+      document.getElementById("recentList").innerHTML = data.recent_reports.length
+        ? data.recent_reports.map(renderReportCard).join("")
+        : "<p style='color:#64748B;font-size:13px'>Belum ada laporan.</p>";
+    }
+
+    async function loadAllReports() {
+      const q = encodeURIComponent(document.getElementById("searchInput").value.trim());
+      const st = encodeURIComponent(document.getElementById("statusFilter").value);
+      const data = await apiRequest(`/reports?q=${q}&status=${st}`);
+      document.getElementById("allReportsList").innerHTML = data.reports.length
+        ? data.reports.map(renderReportCard).join("")
+        : "<p style='color:#64748B;font-size:13px'>Tidak ada laporan yang cocok.</p>";
+    }
+
+    async function deleteReport(id) {
+      if (!confirm("Hapus laporan ini?")) return;
+      await apiRequest(`/reports/${id}`, { method: "DELETE" });
+      showAlert("Laporan dihapus.");
+      loadDashboard();
+      loadAllReports();
+    }
+
+    async function changeStatus(id, status) {
+      await apiRequest(`/reports/${id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      showAlert(`Status laporan #${id} diperbarui menjadi ${status}.`);
+      loadDashboard();
+      loadAllReports();
+    }
+
+    async function init() {
+      try {
+        const me = await apiRequest("/auth/me");
+        currentUser = me.user;
+        document.getElementById("userName").textContent = currentUser.nama;
+        document.getElementById("userRole").textContent = currentUser.role.toUpperCase();
+        document.getElementById("userAvatar").textContent = currentUser.nama.charAt(0).toUpperCase();
+
+        const cats = await apiRequest("/categories");
+        document.getElementById("catSelect").innerHTML = cats.categories
+          .map((c) => `<option value="${c.id}">${c.nama}</option>`)
+          .join("");
+        await loadDashboard();
+      } catch {
+        window.location.href = "index.html";
+      }
+    }
+
+    document.querySelectorAll(".nav-item[data-view]").forEach((btn) =>
+      btn.addEventListener("click", () => switchView(btn.dataset.view))
+    );
+    document.getElementById("searchInput").addEventListener("input", () => {
+      switchView("reportsView");
+    });
+    document.getElementById("statusFilter").addEventListener("change", loadAllReports);
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await apiRequest("/auth/logout", { method: "POST" });
+      window.location.href = "index.html";
+    });
+    document.getElementById("createReportForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest("/reports", {
+          method: "POST",
+          body: JSON.stringify({
+            category_id: Number(document.getElementById("catSelect").value),
+            judul: document.getElementById("judul").value,
+            lokasi: document.getElementById("lokasi").value,
+            deskripsi: document.getElementById("deskripsi").value,
+          }),
+        });
+        e.target.reset();
+        showAlert("Laporan berhasil dikirim!");
+        switchView("dashboardView");
+      } catch (err) {
+        showAlert(err.message, "error");
+      }
+    });
+
+    init();
+  </script>
+</body>
+</html>

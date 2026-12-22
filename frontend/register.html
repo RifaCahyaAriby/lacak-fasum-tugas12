@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daftar Akun — Lacak Fasum</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="auth-wrapper">
+    <section class="auth-hero">
+      <div class="brand-lockup">
+        <div class="brand-badge">LF</div>
+        <div>
+          <div class="brand-title">Lacak Fasum</div>
+          <div class="brand-sub">Laporkan • Pantau • Solusikan</div>
+        </div>
+      </div>
+
+      <div class="hero-copy">
+        <h1>Mari bergabung bersama kami!</h1>
+        <p>Buat akun masyarakat untuk mengirim laporan kerusakan fasilitas umum, melampirkan lokasi kejadian, dan melihat riwayat tindak lanjut dari administrator.</p>
+      </div>
+
+      <div class="hero-card">
+        <div class="hero-stat"><strong>4</strong><span>Kategori Utama</span></div>
+        <div class="hero-stat"><strong>HTTP</strong><span>REST API</span></div>
+        <div class="hero-stat"><strong>AWS</strong><span>Cloud Ready</span></div>
+      </div>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-form-box">
+        <h2>Daftar Akun</h2>
+        <p class="subtitle">Isi data berikut untuk membuat akun baru.</p>
+
+        <div id="alertBox" class="alert"></div>
+
+        <form id="registerForm">
+          <div class="form-group">
+            <label for="nama">Nama Lengkap</label>
+            <input class="input-control" type="text" id="nama" placeholder="Nama lengkap Anda" required />
+          </div>
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input class="input-control" type="email" id="email" placeholder="nama@email.com" required />
+          </div>
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input class="input-control" type="password" id="password" placeholder="Minimal 6 karakter" minlength="6" required />
+          </div>
+          <div class="form-group">
+            <label for="confirmPassword">Konfirmasi Password</label>
+            <input class="input-control" type="password" id="confirmPassword" placeholder="Ulangi password" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Daftar</button>
+        </form>
+
+        <div class="auth-footer">
+          Sudah punya akun? <a class="link-primary" href="index.html">Masuk di sini</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    const form = document.getElementById("registerForm");
+    const alertBox = document.getElementById("alertBox");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      alertBox.className = "alert";
+      const password = document.getElementById("password").value;
+      const confirm = document.getElementById("confirmPassword").value;
+      if (password !== confirm) {
+        alertBox.textContent = "Konfirmasi password tidak cocok.";
+        alertBox.className = "alert error";
+        return;
+      }
+      try {
+        await apiRequest("/auth/register", {
+          method: "POST",
+          body: JSON.stringify({
+            nama: document.getElementById("nama").value,
+            email: document.getElementById("email").value,
+            password,
+          }),
+        });
+        alertBox.textContent = "Registrasi berhasil! Mengalihkan ke halaman login...";
+        alertBox.className = "alert success";
+        setTimeout(() => (window.location.href = "index.html"), 1200);
+      } catch (err) {
+        alertBox.textContent = err.message;
+        alertBox.className = "alert error";
+      }
+    });
+  </script>
+</body>
+</html>
