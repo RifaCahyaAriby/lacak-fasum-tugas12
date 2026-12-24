@@ -1,9 +1,14 @@
 import base64
 import os
 import re
+import sys
 import uuid
 from functools import wraps
 from flask import Flask, jsonify, request, send_from_directory, session
+
+BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
 
 from data_store import (
     DATA_DIR,

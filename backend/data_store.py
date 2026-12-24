@@ -5,7 +5,9 @@ import secrets
 from datetime import datetime, timezone
 from threading import Lock
 
-DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+BASE_DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+SEED_FILE = os.path.join(BASE_DATA_DIR, "store.json")
+DATA_DIR = "/tmp/lacak-fasum-data" if os.environ.get("VERCEL") else BASE_DATA_DIR
 DATA_FILE = os.path.join(DATA_DIR, "store.json")
 _file_lock = Lock()
 
@@ -158,7 +160,11 @@ def load_store() -> dict:
     with _file_lock:
         os.makedirs(DATA_DIR, exist_ok=True)
         if not os.path.exists(DATA_FILE):
-            data = _default_seed()
+            if os.path.exists(SEED_FILE) and os.path.abspath(SEED_FILE) != os.path.abspath(DATA_FILE):
+                with open(SEED_FILE, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            else:
+                data = _default_seed()
             with open(DATA_FILE, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2, ensure_ascii=False)
             return data
