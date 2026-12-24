@@ -4,14 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard — Lacak Fasum</title>
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=2" />
 </head>
 <body>
   <div class="app-shell">
     <aside class="sidebar">
       <div>
         <div class="brand-lockup">
-          <div class="brand-badge">LF</div>
+          <div class="brand-badge">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="m9 10.5 2 2 4-4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
           <div>
             <div class="brand-title">Lacak Fasum</div>
             <div class="brand-sub">Kelompok Rahul</div>
@@ -20,12 +25,15 @@
 
         <nav class="nav-menu">
           <button class="nav-item active" data-view="dashboardView">Dashboard</button>
-          <button class="nav-item" data-view="createView">Buat Laporan</button>
-          <button class="nav-item" data-view="reportsView">Laporan Saya</button>
+          <button class="nav-item" id="navCreateBtn" data-view="createView">Buat Laporan</button>
+          <button class="nav-item" id="navReportsBtn" data-view="reportsView">Laporan Saya</button>
         </nav>
       </div>
 
-      <button id="logoutBtn" class="nav-item">Keluar</button>
+      <div class="sidebar-footer">
+        <a href="profil.html" class="nav-item">Profil Anggota</a>
+        <button id="logoutBtn" class="nav-item">Keluar</button>
+      </div>
     </aside>
 
     <div class="main-area">
@@ -53,7 +61,7 @@
               <h2>Dashboard</h2>
               <p style="font-size:13px;color:#64748B">Pantau ringkasan laporan kerusakan fasilitas umum secara real-time.</p>
             </div>
-            <button class="btn btn-primary" onclick="switchView('createView')">+ Buat Laporan</button>
+            <button id="dashboardCreateBtn" class="btn btn-primary" onclick="switchView('createView')">+ Buat Laporan</button>
           </div>
 
           <div class="stats-grid">
@@ -93,6 +101,15 @@
                 <label for="deskripsi">Deskripsi Kerusakan</label>
                 <textarea class="textarea-control" id="deskripsi" rows="4" placeholder="Jelaskan kondisi kerusakan secara rinci..." required></textarea>
               </div>
+              <div class="form-group">
+                <label for="fotoInput">Foto Bukti Kerusakan (Opsional)</label>
+                <input class="input-control" type="file" id="fotoInput" accept="image/png,image/jpeg,image/webp,image/gif" />
+                <div style="font-size:12px;color:#64748B;margin-top:4px">Format: PNG, JPG, WEBP, atau GIF (maks. 5 MB).</div>
+                <div id="photoPreviewWrap" class="photo-preview">
+                  <img id="photoPreviewImg" alt="Preview foto bukti kerusakan" />
+                  <button type="button" id="clearPhotoBtn" class="btn btn-outline btn-sm" style="margin-top:8px">Hapus Foto</button>
+                </div>
+              </div>
               <div style="display:flex;gap:10px">
                 <button type="submit" class="btn btn-primary">Kirim Laporan</button>
                 <button type="button" class="btn btn-outline" onclick="switchView('dashboardView')">Batal</button>
@@ -120,9 +137,97 @@
     </div>
   </div>
 
+  <!-- Detail Laporan Modal -->
+  <div id="detailModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 id="detailTitle">Detail Laporan</h3>
+          <div id="detailMeta" class="report-meta"></div>
+        </div>
+        <button type="button" class="modal-close" onclick="closeDetailModal()" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span id="detailStatusBadge" class="badge"></span>
+          <span id="detailReporter" style="font-size:13px;color:#64748B"></span>
+        </div>
+
+        <div>
+          <div class="detail-section-title">Deskripsi Kerusakan</div>
+          <div id="detailDescription" class="detail-description"></div>
+        </div>
+
+        <div id="detailPhotoSection" style="display:none">
+          <div class="detail-section-title">Foto Bukti Kerusakan</div>
+          <img id="detailPhoto" class="detail-photo" alt="Foto bukti kerusakan" />
+        </div>
+
+        <div>
+          <div class="detail-section-title">Riwayat &amp; Catatan Progres</div>
+          <div id="detailHistories" class="history-list"></div>
+        </div>
+
+        <div id="adminNoteSection" class="admin-note-box" style="display:none">
+          <div class="detail-section-title">Tindak Lanjut / Catatan Progres (Admin)</div>
+          <form id="adminNoteForm">
+            <div class="form-group">
+              <label for="detailStatusSelect">Status Laporan</label>
+              <select class="select-control" id="detailStatusSelect" required>
+                <option value="Menunggu">Menunggu</option>
+                <option value="Diproses">Diproses</option>
+                <option value="Selesai">Selesai</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="detailCatatan">Catatan Tindak Lanjut / Progres Perbaikan</label>
+              <textarea class="textarea-control" id="detailCatatan" rows="3" placeholder="Tulis keterangan tindak lanjut atau progres perbaikan..." required></textarea>
+            </div>
+            <div style="display:flex;gap:10px">
+              <button type="submit" class="btn btn-primary btn-sm">Simpan Catatan &amp; Status</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="closeDetailModal()">Tutup</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logout Confirmation Modal -->
+  <div id="logoutModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="logoutTitle">
+    <div class="modal-dialog" style="max-width:420px">
+      <div class="modal-header">
+        <h3 id="logoutTitle">Konfirmasi Keluar</h3>
+        <button type="button" class="modal-close" onclick="closeLogoutModal()" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:14px;color:#334155">Yakin ingin keluar dari akun Anda?</p>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button type="button" class="btn btn-outline btn-sm" onclick="closeLogoutModal()">Batal</button>
+          <button type="button" id="confirmLogoutBtn" class="btn btn-danger btn-sm">Ya, Keluar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="js/api.js"></script>
   <script>
     let currentUser = null;
+    let selectedPhotoDataUrl = null;
+    let activeDetailReportId = null;
+
+    function isAdminUser() {
+      return currentUser && currentUser.role === "administrator";
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
 
     function showAlert(msg, type = "success") {
       const box = document.getElementById("globalAlert");
@@ -131,7 +236,35 @@
       setTimeout(() => (box.className = "alert"), 3500);
     }
 
+    function clearPhotoPreview() {
+      selectedPhotoDataUrl = null;
+      const input = document.getElementById("fotoInput");
+      if (input) input.value = "";
+      document.getElementById("photoPreviewImg").removeAttribute("src");
+      document.getElementById("photoPreviewWrap").classList.remove("active");
+    }
+
+    function applyRoleUI() {
+      const admin = isAdminUser();
+      const navCreateBtn = document.getElementById("navCreateBtn");
+      const dashboardCreateBtn = document.getElementById("dashboardCreateBtn");
+      const navReportsBtn = document.getElementById("navReportsBtn");
+
+      if (admin) {
+        navCreateBtn.style.display = "none";
+        dashboardCreateBtn.style.display = "none";
+        navReportsBtn.textContent = "Kelola Laporan";
+      } else {
+        navCreateBtn.style.display = "";
+        dashboardCreateBtn.style.display = "";
+        navReportsBtn.textContent = "Laporan Saya";
+      }
+    }
+
     function switchView(viewId) {
+      if (viewId === "createView" && isAdminUser()) {
+        viewId = "dashboardView";
+      }
       document.querySelectorAll(".view-section").forEach((s) => s.classList.remove("active"));
       document.querySelectorAll(".nav-item[data-view]").forEach((b) => b.classList.remove("active"));
       document.getElementById(viewId).classList.add("active");
@@ -142,9 +275,13 @@
     }
 
     function renderReportCard(r) {
-      const isAdmin = currentUser && currentUser.role === "administrator";
+      const isAdmin = isAdminUser();
+      const reporterInfo = isAdmin
+        ? ` • Pelapor: ${escapeHtml(r.pelapor_nama || "Tidak diketahui")}`
+        : "";
       const adminActions = isAdmin
-        ? `<select class="select-control" style="width:130px;padding:6px" onchange="changeStatus(${r.id}, this.value)">
+        ? `<button class="btn btn-outline btn-sm" onclick="openDetailModal(${r.id})">Detail</button>
+           <select class="select-control" style="width:130px;padding:6px" onchange="changeStatus(${r.id}, this.value)">
              <option value="Menunggu" ${r.status === "Menunggu" ? "selected" : ""}>Menunggu</option>
              <option value="Diproses" ${r.status === "Diproses" ? "selected" : ""}>Diproses</option>
              <option value="Selesai" ${r.status === "Selesai" ? "selected" : ""}>Selesai</option>
@@ -155,15 +292,94 @@
 
       return `
         <div class="report-item">
-          <div>
-            <strong>${r.judul}</strong>
-            <div class="report-meta">${r.kategori_nama} • ${r.lokasi} • ${r.created_at}</div>
+          <div class="report-info" onclick="openDetailModal(${r.id})" title="Klik untuk melihat detail laporan">
+            <strong>${escapeHtml(r.judul)}</strong>
+            <div class="report-meta">${escapeHtml(r.kategori_nama)} • ${escapeHtml(r.lokasi)} • ${escapeHtml(r.created_at)}${reporterInfo}</div>
           </div>
           <div style="display:flex;align-items:center;gap:10px">
-            <span class="badge badge-${r.status}">${r.status}</span>
+            <span class="badge badge-${escapeHtml(r.status)}">${escapeHtml(r.status)}</span>
             ${adminActions}
           </div>
         </div>`;
+    }
+
+    function renderHistories(histories) {
+      const container = document.getElementById("detailHistories");
+      if (!histories || !histories.length) {
+        container.innerHTML = "<p style='color:#64748B;font-size:13px'>Belum ada catatan progres.</p>";
+        return;
+      }
+      container.innerHTML = histories
+        .slice()
+        .reverse()
+        .map(
+          (h) => `
+          <div class="history-item">
+            <div class="history-head">
+              <span class="badge badge-${escapeHtml(h.status)}">${escapeHtml(h.status)}</span>
+              <span style="font-size:12px;color:#64748B">${escapeHtml(h.created_at)}</span>
+            </div>
+            <div class="history-note">${escapeHtml(h.catatan)}</div>
+            <div class="report-meta">Oleh: ${escapeHtml(h.changed_by_nama || "Sistem")}</div>
+          </div>`
+        )
+        .join("");
+    }
+
+    async function openDetailModal(id) {
+      try {
+        const data = await apiRequest(`/reports/${id}`);
+        const r = data.report;
+        activeDetailReportId = r.id;
+
+        document.getElementById("detailTitle").textContent = r.judul;
+        document.getElementById("detailMeta").textContent = `${r.kategori_nama} • ${r.lokasi} • ${r.created_at}`;
+
+        const badge = document.getElementById("detailStatusBadge");
+        badge.textContent = r.status;
+        badge.className = `badge badge-${r.status}`;
+
+        document.getElementById("detailReporter").textContent = `Pelapor: ${r.pelapor_nama || "Tidak diketahui"}`;
+        document.getElementById("detailDescription").textContent = r.deskripsi;
+
+        const photoSection = document.getElementById("detailPhotoSection");
+        const photoImg = document.getElementById("detailPhoto");
+        if (r.foto_url) {
+          photoImg.src = `${API_BASE}${r.foto_url}`;
+          photoSection.style.display = "block";
+        } else {
+          photoImg.removeAttribute("src");
+          photoSection.style.display = "none";
+        }
+
+        renderHistories(data.histories);
+
+        const adminNoteSection = document.getElementById("adminNoteSection");
+        if (isAdminUser()) {
+          document.getElementById("detailStatusSelect").value = r.status;
+          document.getElementById("detailCatatan").value = "";
+          adminNoteSection.style.display = "block";
+        } else {
+          adminNoteSection.style.display = "none";
+        }
+
+        document.getElementById("detailModal").classList.add("active");
+      } catch (err) {
+        showAlert(err.message, "error");
+      }
+    }
+
+    function closeDetailModal() {
+      activeDetailReportId = null;
+      document.getElementById("detailModal").classList.remove("active");
+    }
+
+    function openLogoutModal() {
+      document.getElementById("logoutModal").classList.add("active");
+    }
+
+    function closeLogoutModal() {
+      document.getElementById("logoutModal").classList.remove("active");
     }
 
     async function loadDashboard() {
@@ -211,12 +427,20 @@
         document.getElementById("userName").textContent = currentUser.nama;
         document.getElementById("userRole").textContent = currentUser.role.toUpperCase();
         document.getElementById("userAvatar").textContent = currentUser.nama.charAt(0).toUpperCase();
+        applyRoleUI();
 
         const cats = await apiRequest("/categories");
         document.getElementById("catSelect").innerHTML = cats.categories
-          .map((c) => `<option value="${c.id}">${c.nama}</option>`)
+          .map((c) => `<option value="${c.id}">${escapeHtml(c.nama)}</option>`)
           .join("");
-        await loadDashboard();
+
+        const params = new URLSearchParams(window.location.search);
+        const requestedView = params.get("view");
+        if (requestedView && ["dashboardView", "createView", "reportsView"].includes(requestedView)) {
+          switchView(requestedView);
+        } else {
+          await loadDashboard();
+        }
       } catch {
         window.location.href = "index.html";
       }
@@ -229,25 +453,86 @@
       switchView("reportsView");
     });
     document.getElementById("statusFilter").addEventListener("change", loadAllReports);
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
+    document.getElementById("logoutBtn").addEventListener("click", openLogoutModal);
+    document.getElementById("confirmLogoutBtn").addEventListener("click", async () => {
       await apiRequest("/auth/logout", { method: "POST" });
       window.location.href = "index.html";
     });
+    document.getElementById("logoutModal").addEventListener("click", (e) => {
+      if (e.target.id === "logoutModal") closeLogoutModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeDetailModal();
+        closeLogoutModal();
+      }
+    });
+    document.getElementById("detailModal").addEventListener("click", (e) => {
+      if (e.target.id === "detailModal") closeDetailModal();
+    });
+    document.getElementById("fotoInput").addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) {
+        clearPhotoPreview();
+        return;
+      }
+      if (!file.type.startsWith("image/")) {
+        showAlert("File harus berupa gambar (PNG, JPG, WEBP, atau GIF).", "error");
+        clearPhotoPreview();
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showAlert("Ukuran foto maksimal 5 MB.", "error");
+        clearPhotoPreview();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        selectedPhotoDataUrl = reader.result;
+        document.getElementById("photoPreviewImg").src = reader.result;
+        document.getElementById("photoPreviewWrap").classList.add("active");
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById("clearPhotoBtn").addEventListener("click", clearPhotoPreview);
     document.getElementById("createReportForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
+        const payload = {
+          category_id: Number(document.getElementById("catSelect").value),
+          judul: document.getElementById("judul").value,
+          lokasi: document.getElementById("lokasi").value,
+          deskripsi: document.getElementById("deskripsi").value,
+        };
+        if (selectedPhotoDataUrl) {
+          payload.foto = selectedPhotoDataUrl;
+        }
         await apiRequest("/reports", {
           method: "POST",
-          body: JSON.stringify({
-            category_id: Number(document.getElementById("catSelect").value),
-            judul: document.getElementById("judul").value,
-            lokasi: document.getElementById("lokasi").value,
-            deskripsi: document.getElementById("deskripsi").value,
-          }),
+          body: JSON.stringify(payload),
         });
         e.target.reset();
+        clearPhotoPreview();
         showAlert("Laporan berhasil dikirim!");
         switchView("dashboardView");
+      } catch (err) {
+        showAlert(err.message, "error");
+      }
+    });
+    document.getElementById("adminNoteForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!activeDetailReportId) return;
+      try {
+        const status = document.getElementById("detailStatusSelect").value;
+        const catatan = document.getElementById("detailCatatan").value.trim();
+        await apiRequest(`/reports/${activeDetailReportId}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status, catatan }),
+        });
+        showAlert("Catatan tindak lanjut & status berhasil disimpan.");
+        await openDetailModal(activeDetailReportId);
+        loadDashboard();
+        loadAllReports();
       } catch (err) {
         showAlert(err.message, "error");
       }

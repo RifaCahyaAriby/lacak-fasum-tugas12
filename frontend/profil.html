@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profil Anggota — Lacak Fasum</title>
+  <link rel="stylesheet" href="css/style.css?v=2" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="brand-lockup">
+          <div class="brand-badge">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="m9 10.5 2 2 4-4" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">Lacak Fasum</div>
+            <div class="brand-sub">Kelompok Rahul</div>
+          </div>
+        </div>
+
+        <nav class="nav-menu">
+          <a href="dashboard.html" class="nav-item">Dashboard</a>
+          <a href="dashboard.html?view=createView" id="navCreateBtn" class="nav-item">Buat Laporan</a>
+          <a href="dashboard.html?view=reportsView" id="navReportsBtn" class="nav-item">Laporan Saya</a>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <a href="profil.html" class="nav-item active">Profil Anggota</a>
+        <a href="index.html" id="loginLinkBtn" class="nav-item" style="display:none">Masuk / Login</a>
+        <button id="logoutBtn" class="nav-item">Keluar</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div style="font-size:14px;font-weight:600;color:#64748B">Kelompok Rahul • IF-12-05</div>
+        <div class="user-chip">
+          <div style="text-align:right">
+            <div id="userName" style="font-size:14px;font-weight:600">Memuat...</div>
+            <div id="userRole" style="font-size:11px;color:#64748B"></div>
+          </div>
+          <div id="userAvatar" class="avatar">U</div>
+        </div>
+      </header>
+
+      <main class="content">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+          <div>
+            <h2>Profil Anggota</h2>
+            <p style="font-size:13px;color:#64748B">Daftar anggota Kelompok Rahul pengembang aplikasi Lacak Fasum.</p>
+          </div>
+          <a href="dashboard.html" id="backBtn" class="btn btn-outline">← Kembali ke Dashboard</a>
+        </div>
+
+        <div class="profile-grid">
+          <div class="profile-card">
+            <div class="profile-avatar">TS</div>
+            <div>
+              <div class="profile-name">Tri Setyono Martyantoro</div>
+              <div class="profile-nim">NIM: 103112400279</div>
+            </div>
+          </div>
+
+          <div class="profile-card">
+            <div class="profile-avatar">RC</div>
+            <div>
+              <div class="profile-name">Rifa Cahya Ariby</div>
+              <div class="profile-nim">NIM: 103112400268</div>
+            </div>
+          </div>
+
+          <div class="profile-card">
+            <div class="profile-avatar">SF</div>
+            <div>
+              <div class="profile-name">Shafa Farel Azka</div>
+              <div class="profile-nim">NIM: 103112400259</div>
+            </div>
+          </div>
+
+          <div class="profile-card">
+            <div class="profile-avatar">MH</div>
+            <div>
+              <div class="profile-name">Muhammad Haidar Amanullah</div>
+              <div class="profile-nim">NIM: 103112400262</div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Logout Confirmation Modal -->
+  <div id="logoutModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="logoutTitle">
+    <div class="modal-dialog" style="max-width:420px">
+      <div class="modal-header">
+        <h3 id="logoutTitle">Konfirmasi Keluar</h3>
+        <button type="button" class="modal-close" onclick="closeLogoutModal()" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:14px;color:#334155">Yakin ingin keluar dari akun Anda?</p>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button type="button" class="btn btn-outline btn-sm" onclick="closeLogoutModal()">Batal</button>
+          <button type="button" id="confirmLogoutBtn" class="btn btn-danger btn-sm">Ya, Keluar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    async function init() {
+      try {
+        const me = await apiRequest("/auth/me");
+        const currentUser = me.user;
+        document.getElementById("userName").textContent = currentUser.nama;
+        document.getElementById("userRole").textContent = currentUser.role.toUpperCase();
+        document.getElementById("userAvatar").textContent = currentUser.nama.charAt(0).toUpperCase();
+
+        if (currentUser.role === "administrator") {
+          document.getElementById("navCreateBtn").style.display = "none";
+          document.getElementById("navReportsBtn").textContent = "Kelola Laporan";
+        }
+      } catch {
+        document.getElementById("userName").textContent = "Pengunjung";
+        document.getElementById("userRole").textContent = "TAMU";
+        document.getElementById("userAvatar").textContent = "T";
+        document.getElementById("navCreateBtn").style.display = "none";
+        document.getElementById("navReportsBtn").style.display = "none";
+        document.querySelector('.nav-menu a[href="dashboard.html"]').href = "index.html";
+        document.querySelector('.nav-menu a[href="index.html"]').textContent = "Login";
+        document.getElementById("logoutBtn").style.display = "none";
+        document.getElementById("loginLinkBtn").style.display = "";
+        const backBtn = document.getElementById("backBtn");
+        backBtn.href = "index.html";
+        backBtn.textContent = "← Kembali ke Login";
+      }
+    }
+
+    function openLogoutModal() {
+      document.getElementById("logoutModal").classList.add("active");
+    }
+
+    function closeLogoutModal() {
+      document.getElementById("logoutModal").classList.remove("active");
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", openLogoutModal);
+    document.getElementById("confirmLogoutBtn").addEventListener("click", async () => {
+      await apiRequest("/auth/logout", { method: "POST" });
+      window.location.href = "index.html";
+    });
+    document.getElementById("logoutModal").addEventListener("click", (e) => {
+      if (e.target.id === "logoutModal") closeLogoutModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeLogoutModal();
+    });
+
+    init();
+  </script>
+</body>
+</html>
