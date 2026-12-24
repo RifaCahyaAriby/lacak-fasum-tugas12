@@ -1,4 +1,13 @@
-const API_BASE = window.LACAK_FASUM_API || "http://localhost:5000/api";
+const isLocalHost =
+  window.location.protocol === "file:" ||
+  window.location.hostname === "localhost" ||
+  window.location.hostname === "127.0.0.1";
+
+const API_BASE =
+  window.LACAK_FASUM_API ||
+  (window.location.protocol === "file:" || (isLocalHost && window.location.port !== "5000")
+    ? "http://localhost:5000/api"
+    : "/api");
 
 async function apiRequest(path, options = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
