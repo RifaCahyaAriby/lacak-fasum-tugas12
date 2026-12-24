@@ -1,8 +1,12 @@
+import base64
 import os
+import re
+import uuid
 from functools import wraps
-from flask import Flask, jsonify, request, session
+from flask import Flask, jsonify, request, send_from_directory, session
 
 from data_store import (
+    DATA_DIR,
     hash_password,
     load_store,
     next_id,
@@ -14,9 +18,18 @@ from data_store import (
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("LACAK_FASUM_SECRET_KEY", "lacak-fasum-dev-secret-key-2026")
 app.config["SESSION_COOKIE_HTTPONLY"] = True
-app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SAMESITE"] = os.environ.get("LACAK_FASUM_COOKIE_SAMESITE", "Lax")
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.environ.get("LACAK_FASUM_COOKIE_SECURE", "1" if os.environ.get("VERCEL") else "0") == "1"
+)
 
 VALID_STATUSES = {"Menunggu", "Diproses", "Selesai"}
+FRONTEND_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend")
+UPLOAD_DIR = os.path.join(DATA_DIR, "uploads")
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+DATA_URL_IMAGE_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp|gif);base64,(.+)$", re.DOTALL)
+SAFE_FILENAME_RE = re.compile(r"^[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp|gif)$")
+EXT_MAP = {"png": "png", "jpeg": "jpg", "jpg": "jpg", "webp": "webp", "gif": "gif"}
 
 
 @app.after_request
@@ -46,15 +59,56 @@ def sanitize_user(user: dict) -> dict:
     }
 
 
+def _save_image_data_url(data_url: str) -> str:
+    match = DATA_URL_IMAGE_RE.match(data_url.strip())
+    if not match:
+        raise ValueError("Format foto tidak valid. Gunakan gambar PNG, JPG, WEBP, atau GIF.")
+    mime_ext, b64_data = match.groups()
+    try:
+        raw = base64.b64decode(b64_data, validate=True)
+    except Exception as exc:
+        raise ValueError("Data foto tidak dapat dibaca.") from exc
+    if not raw or len(raw) > MAX_IMAGE_BYTES:
+        raise ValueError("Ukuran foto maksimal 5 MB.")
+    ext = EXT_MAP[mime_ext]
+    filename = f"bukti_{uuid.uuid4().hex}.{ext}"
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    with open(os.path.join(UPLOAD_DIR, filename), "wb") as f:
+        f.write(raw)
+    return filename
+
+
+def _remove_image_file(filename: str | None) -> None:
+    if not filename or not SAFE_FILENAME_RE.match(filename):
+        return
+    path = os.path.join(UPLOAD_DIR, filename)
+    if os.path.exists(path):
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+def enrich_history(history: dict, store: dict) -> dict:
+    user = next((u for u in store["users"] if u["id"] == history["changed_by"]), None)
+    return {
+        **history,
+        "changed_by_nama": user["nama"] if user else "Sistem",
+        "changed_by_role": user["role"] if user else "",
+    }
+
+
 def enrich_report(report: dict, store: dict) -> dict:
     user = next((u for u in store["users"] if u["id"] == report["user_id"]), None)
     cat = next((c for c in store["categories"] if c["id"] == report["category_id"]), None)
     histories = [h for h in store["status_histories"] if h["report_id"] == report["id"]]
+    foto = report.get("foto")
     return {
         **report,
         "pelapor_nama": user["nama"] if user else "Tidak diketahui",
         "kategori_nama": cat["nama"] if cat else "Umum",
         "riwayat_count": len(histories),
+        "foto_url": f"/uploads/{foto}" if foto else None,
     }
 
 
@@ -246,6 +300,13 @@ def list_reports():
     return jsonify({"reports": enriched}), 200
 
 
+@app.route("/api/uploads/<filename>", methods=["GET"])
+def serve_upload(filename: str):
+    if not SAFE_FILENAME_RE.match(filename):
+        return jsonify({"error": "Nama file tidak valid."}), 400
+    return send_from_directory(UPLOAD_DIR, filename)
+
+
 @app.route("/api/reports", methods=["POST"])
 @login_required
 def create_report():
@@ -254,6 +315,7 @@ def create_report():
     deskripsi = (body.get("deskripsi") or "").strip()
     lokasi = (body.get("lokasi") or "").strip()
     category_id = body.get("category_id")
+    foto_data = body.get("foto")
 
     if not judul or not deskripsi or not lokasi or not category_id:
         return jsonify({"error": "Judul, kategori, deskripsi, dan lokasi wajib diisi."}), 400
@@ -261,6 +323,13 @@ def create_report():
     store = load_store()
     if not any(c["id"] == int(category_id) for c in store["categories"]):
         return jsonify({"error": "Kategori kerusakan tidak ditemukan."}), 400
+
+    foto_filename = None
+    if foto_data:
+        try:
+            foto_filename = _save_image_data_url(foto_data)
+        except ValueError as err:
+            return jsonify({"error": str(err)}), 400
 
     ts = now_iso()
     report = {
@@ -271,6 +340,7 @@ def create_report():
         "deskripsi": deskripsi,
         "lokasi": lokasi,
         "status": "Menunggu",
+        "foto": foto_filename,
         "created_at": ts,
         "updated_at": ts,
     }
@@ -296,7 +366,11 @@ def get_report(report_id: int):
         return jsonify({"error": "Laporan tidak ditemukan."}), 404
     if session.get("role") != "administrator" and report["user_id"] != session["user_id"]:
         return jsonify({"error": "Tidak memiliki izin melihat laporan ini."}), 403
-    histories = [h for h in store["status_histories"] if h["report_id"] == report_id]
+    histories = [
+        enrich_history(h, store)
+        for h in store["status_histories"]
+        if h["report_id"] == report_id
+    ]
     return jsonify({"report": enrich_report(report, store), "histories": histories}), 200
 
 
@@ -340,6 +414,7 @@ def delete_report(report_id: int):
         if report["status"] != "Menunggu":
             return jsonify({"error": "Hanya laporan berstatus Menunggu yang dapat dihapus."}), 400
 
+    _remove_image_file(report.get("foto"))
     store["reports"] = [r for r in store["reports"] if r["id"] != report_id]
     store["status_histories"] = [h for h in store["status_histories"] if h["report_id"] != report_id]
     save_store(store)
@@ -376,7 +451,7 @@ def update_report_status(report_id: int):
     return jsonify({
         "message": "Status laporan diperbarui dan dicatat di riwayat.",
         "report": enrich_report(report, store),
-        "history": history,
+        "history": enrich_history(history, store),
     }), 200
 
 
@@ -386,6 +461,22 @@ def update_report_status(report_id: int):
 def list_users():
     store = load_store()
     return jsonify({"users": [sanitize_user(u) for u in store["users"]]}), 200
+
+
+# ---------------- FRONTEND STATIC ----------------
+@app.route("/", methods=["GET"])
+def serve_index():
+    return send_from_directory(FRONTEND_DIR, "index.html")
+
+
+@app.route("/<path:filename>", methods=["GET"])
+def serve_frontend(filename: str):
+    if filename.startswith("api/"):
+        return jsonify({"error": "Endpoint tidak ditemukan."}), 404
+    file_path = os.path.join(FRONTEND_DIR, filename)
+    if os.path.isfile(file_path):
+        return send_from_directory(FRONTEND_DIR, filename)
+    return jsonify({"error": "Halaman tidak ditemukan."}), 404
 
 
 if __name__ == "__main__":
